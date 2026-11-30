@@ -7,7 +7,7 @@ import yaml
 from legacy.config import load_config
 from legacy.detector import Detector
 from legacy.tracker import Tracker
-from src.common.utils import iter_video
+from legacy.utils import iter_video
 
 def main() -> None:
     """Đọc từng frame một lần, phát hiện, theo dõi và xuất overlay tùy chọn."""

@@ -1,11 +1,11 @@
-"""Tạo thư mục cảnh cho run.py từ các file video gốc (chạy được cả trên Windows lẫn WSL/Linux).
+"""Tạo thư mục cảnh cho chay.py từ các file video gốc (chạy được cả trên Windows lẫn WSL/Linux).
 
 Cách dùng:
     python -m tools.tao_canh --cam-a data/goc/epfl_lab4p/4p-c0.avi --cam-b data/goc/epfl_lab4p/4p-c1.avi \
         --out data/canh/epfl_lab4p_c0_c1
     python -m tools.tao_canh --cam-a duong/dan/video_mot_camera.mp4 --out data/canh/ten_canh   # chỉ một camera
 
-run.py cần cấu trúc <cảnh>/cam_a/video.<đuôi> (và cam_b/video.<đuôi> nếu có camera thứ hai), xem
+chay.py cần cấu trúc <cảnh>/cam_a/video.<đuôi> (và cam_b/video.<đuôi> nếu có camera thứ hai), xem
 data/README.md. Công cụ CHÉP nguyên file (giữ đuôi gốc: mp4, avi, mov…), không mã hóa lại nên ảnh
 không giảm chất lượng, và không dùng liên kết tắt (liên kết tạo trong WSL không mở được trên Windows).
 """
@@ -15,7 +15,7 @@ import argparse
 import shutil
 from pathlib import Path
 
-from src.common.utils import VIDEO_EXTENSIONS, camera_video
+from src.chung.video import VIDEO_EXTENSIONS, camera_video
 
 
 def place(source: Path, camera_dir: Path) -> Path:
@@ -45,7 +45,7 @@ def main() -> None:
     place(args.cam_a, args.out / "cam_a")
     if args.cam_b is not None:
         place(args.cam_b, args.out / "cam_b")
-    print(f"Xong. Chạy: python run.py --scene {args.out}")
+    print(f"Xong. Chạy: python chay.py --scene {args.out}")
 
 
 if __name__ == "__main__":
