@@ -1,6 +1,6 @@
 # 08. Đặc trưng ngoại hình (bước F)
 
-> Code: `src/reid/gallery.py` (chọn ảnh mẫu), `src/reid/keypoint_features.py` (keypoint), `src/reid/color_features.py` (màu).
+> Code: `src/dac_trung/bo_anh_mau.py` (chọn ảnh mẫu), `src/dac_trung/diem_dac_trung.py` (keypoint), `src/dac_trung/mau_sac.py` (màu).
 > Gặp từ khó thì tra [tu_dien_thuat_ngu.md](tu_dien_thuat_ngu.md).
 
 ## Bài toán

@@ -1,6 +1,6 @@
 # 04. Bộ lọc Kalman
 
-> Code: `src/common/kalman.py`. Ảnh minh họa: `python -m tools.explain_kalman`.
+> Code: `src/chung/loc_kalman.py`. Ảnh minh họa: `python -m tools.minh_hoa_kalman`.
 > Gặp từ khó thì tra [tu_dien_thuat_ngu.md](tu_dien_thuat_ngu.md).
 
 ## Bài toán
@@ -51,8 +51,8 @@ không phải "huấn luyện".
 ## Ảnh minh họa (video thật)
 
 ```bash
-python run.py --scene data/canh/epfl_lab4p_c0_c1
-python -m tools.explain_kalman --run outputs/he_thong/epfl_lab4p_c0_c1 --scene data/canh/epfl_lab4p_c0_c1 --camera cam_a
+python chay.py --scene data/canh/epfl_lab4p_c0_c1
+python -m tools.minh_hoa_kalman --run outputs/he_thong/epfl_lab4p_c0_c1 --scene data/canh/epfl_lab4p_c0_c1 --camera cam_a
 ```
 
 Công cụ lấy đoạn dài nhất mà một người được bám liên tục, cố ý giấu phép đo 30 frame ở giữa (như thể người bị che), rồi

@@ -7,7 +7,7 @@ import cv2
 import yaml
 from legacy.config import load_config
 from legacy.detector import Detector
-from src.common.utils import iter_video
+from legacy.utils import iter_video
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 LOGGER = logging.getLogger("run_detector")

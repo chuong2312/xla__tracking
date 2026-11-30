@@ -1,6 +1,6 @@
 # 02. Homography mặt sàn
 
-> Code: `src/common/homography.py` (tính toán), `tools/calibrate_floor.py` (click điểm và xuất ảnh kiểm tra).
+> Code: `src/san/phep_chieu.py` (tính toán), `tools/chon_diem_san.py` (click điểm và xuất ảnh kiểm tra).
 > Gặp từ khó thì tra [tu_dien_thuat_ngu.md](tu_dien_thuat_ngu.md).
 
 ## Bài toán
@@ -10,7 +10,7 @@ Hai camera cùng nhìn một khu vực từ hai góc khác nhau. Muốn biết "
 ## Cách làm
 
 1. Trước khi quay, dán ít nhất 4 điểm băng keo trên sàn, rải rộng và không thẳng hàng.
-2. Chạy `tools/calibrate_floor.py`. Click các điểm băng keo ở ảnh camera A (nửa trái), rồi click **theo đúng thứ tự đó** ở ảnh camera B (nửa phải).
+2. Chạy `tools/chon_diem_san.py`. Click các điểm băng keo ở ảnh camera A (nửa trái), rồi click **theo đúng thứ tự đó** ở ảnh camera B (nửa phải).
 3. Chương trình tính ma trận H bằng `cv2.findHomography`:
    - đúng 4 cặp điểm: giải trực tiếp;
    - hơn 4 cặp: dùng RANSAC để tự loại cặp bị click nhầm.
@@ -41,11 +41,11 @@ H có 8 ẩn (ma trận 9 số, nhưng nhân H với cùng một số thì kết
 
 ```bash
 # Click điểm (mở cửa sổ); điểm đỏ (chiếu từ A) phải trùng điểm xanh (click ở B)
-python tools/calibrate_floor.py --cam-a data/canh/<ten_canh>/cam_a/video.mp4 --cam-b data/canh/<ten_canh>/cam_b/video.mp4 \
+python -m tools.chon_diem_san --cam-a data/canh/<ten_canh>/cam_a/video.mp4 --cam-b data/canh/<ten_canh>/cam_b/video.mp4 \
     --out data/canh/<ten_canh>/homography.json --explain outputs/explain/homography_san/<ten_canh>.png
 ```
 
-Test `tests/test_homography.py` dùng các cặp điểm sàn thật của bộ video nhóm (điểm sàn ở camera 0, chiếu sang camera 1
+Test `tests/test_phep_chieu.py` dùng các cặp điểm sàn thật của bộ video nhóm (điểm sàn ở camera 0, chiếu sang camera 1
 bằng hiệu chỉnh EPFL): H tính lại khớp với H thật dưới 0,5 px, và khi cố ý làm click lệch một điểm 47 px thì RANSAC
 phát hiện ra đúng điểm đó.
 
@@ -55,7 +55,7 @@ EPFL đã đo sẵn cho mỗi camera một ma trận G "ảnh → bản đồ s�
 
 ```
 H_AB = G_B⁻¹ · G_A      (ảnh A → bản đồ sàn → ảnh B)
-python -m tools.epfl_homography --calib data/goc/epfl_lab4p/calibration-4p.txt --cam-a 0 --cam-b 1 \
+python -m tools.tao_san_epfl --calib data/goc/epfl_lab4p/calibration-4p.txt --cam-a 0 --cam-b 1 \
     --scene data/canh/epfl_lab4p_c0_c1 --top-view 0 0 358 360 --explain outputs/explain/homography/epfl_lab4p_c0_c1.png
 ```
 

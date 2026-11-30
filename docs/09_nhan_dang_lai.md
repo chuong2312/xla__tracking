@@ -1,7 +1,7 @@
 # 09. Nhận dạng lại giữa hai camera (bước G)
 
-> Code: `src/reid/reid_similarity.py` (tính điểm giống nhau), `src/reid/reid.py` (chuỗi xử lý), `tools/run_reid.py` (chạy và chấm điểm).
-> Ảnh minh họa: `python -m tools.explain_reid`. Gặp từ khó thì tra [tu_dien_thuat_ngu.md](tu_dien_thuat_ngu.md).
+> Code: `src/danh_tinh/do_giong.py` (tính điểm giống nhau), `src/danh_tinh/bang_do_giong.py` (chuỗi xử lý), `tools/nhan_dang_lai_dap_an.py` (chạy và chấm điểm).
+> Ảnh minh họa: `python -m tools.minh_hoa_nhan_dang_lai`. Gặp từ khó thì tra [tu_dien_thuat_ngu.md](tu_dien_thuat_ngu.md).
 
 ## Bài toán
 
@@ -59,12 +59,12 @@ Ngưỡng 0,3 và các trọng số là giá trị cũ, chọn trước QĐ-31, 
 
 ```bash
 # Cần cảnh CÓ ĐÁP ÁN (cam_a/gt_tracking.csv, cam_b/gt_tracking.csv, gt_reid.csv), xem [15](15_du_lieu_that_va_dap_an.md)
-python -m tools.run_reid --scene data/canh/<cảnh có đáp án>                # in số cặp đúng, rank-1, bảng điểm
-python -m tools.run_reid --scene data/canh/<cảnh có đáp án> --method orb   # thử phương pháp khác
-python -m tools.explain_reid --scene data/canh/<cảnh có đáp án> --person 1
+python -m tools.nhan_dang_lai_dap_an --scene data/canh/<cảnh có đáp án>                # in số cặp đúng, rank-1, bảng điểm
+python -m tools.nhan_dang_lai_dap_an --scene data/canh/<cảnh có đáp án> --method orb   # thử phương pháp khác
+python -m tools.minh_hoa_nhan_dang_lai --scene data/canh/<cảnh có đáp án> --person 1
 ```
 
 Ảnh trong `outputs/explain/nhan_dang_lai/` gồm 5 bảng điểm: viền đỏ là cặp đúng, viền xanh đứt là cặp chương trình chọn.
 Ảnh nối cặp keypoint cho thấy các cặp khớp tốt; các đường gần như nằm ngang là nhờ ràng buộc dọc.
 
-Toàn hệ thống (dùng track thật thay cho khung đáp án) chạy bằng `run.py`; kết quả ở [12](12_he_thong.md).
+Toàn hệ thống (dùng track thật thay cho khung đáp án) chạy bằng `chay.py`; kết quả ở [12](12_he_thong.md).

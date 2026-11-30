@@ -8,11 +8,11 @@ Khung đúng cỡ một người thì  cao_khung / cao_mong_đợi  gần 1.
 import numpy as np
 
 from du_lieu_that import CONFIG
-from src.common.homography import project
-from src.common.utils import camera_video, iter_video
-from src.detect.background import MedianRunningBackground
-from src.detect.detection import PersonDetector
-from tools.epfl_homography import read_calibration
+from src.san.phep_chieu import project
+from src.chung.video import camera_video, iter_video
+from src.tim_nguoi.mo_hinh_nen import MedianRunningBackground
+from src.tim_nguoi.phat_hien import PersonDetector
+from src.san.camera_epfl import read_calibration
 
 
 def test_detector_boxes_have_person_height(lab4p, calibration_4p):
@@ -54,7 +54,7 @@ def test_median_background_sees_nothing_in_the_empty_room(lab4p):
 def test_mog2_warmup_removes_ghosts_at_the_start(lab4p):
     """Phòng còn trống ở 2 giây đầu. Có khởi động nhanh (QĐ-33): frame 10–50 gần như không có foreground
     (đo được 0,01–0,02%). Không khởi động nhanh: khoảng 20% ảnh bị coi là chuyển động."""
-    from src.detect.background import Mog2Background
+    from src.tim_nguoi.mo_hinh_nen import Mog2Background
     with_warmup = Mog2Background(CONFIG["detection"])
     without = Mog2Background(dict(CONFIG["detection"], mog2_warmup_frames=0))
     shares_with, shares_without = [], []

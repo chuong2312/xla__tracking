@@ -257,7 +257,7 @@
   - trừ nền trung vị: 15,5%; báo nhầm cả mảng tường và thảm;
   - trừ nền trung vị kèm bù độ sáng (`exposure_compensation`): 14,8%, gần như không đỡ;
   - MOG2: 5,0%.
-- **Quyết định:** chọn MOG2 làm mặc định. Trừ nền trung vị vẫn giữ để so sánh; `exposure_compensation` mặc định tắt.
+- **Quyết định:** chọn MOG2 làm mặc định. Trừ nền trung vị vẫn giữ để so sánh; `exposure_compensation` mặc định tắt. *(Ghi chú 2026-11-29: `exposure_compensation` đã được thay bằng `detection.exposure`, xem QĐ-41.)*
 - **Đánh đổi:** trên video tổng hợp, MOG2 cho MOTA cao hơn nhưng nhận dạng lại ở `s2` kém hơn ([12](12_he_thong.md)). MOG2 cập nhật nền cả ảnh, nên người đứng yên lâu có thể bị "nuốt" dần vào nền.
 
 ## QĐ-26: Gộp mảnh người dựa trên mô hình chiều cao theo vị trí chân
@@ -464,3 +464,176 @@
   - ở ảnh 360×288, keypoint và màu áo phân biệt người kém.
 
   Đây là việc của vòng cải thiện sau.
+
+## QĐ-36: Tên file tiếng Việt không dấu và cấu trúc thư mục mới
+- **Trạng thái:** đã chốt (2026-11-28), nhóm chọn.
+- **Bối cảnh:** tên file lẫn tiếng Anh và tiếng Việt (`system_eval.py` cạnh `khop_hai_camera.py`, `run_reid.py` cạnh `tao_canh.py`). Vài file làm quá nhiều việc: bộ bám người 307 dòng, `metrics.py` 249 dòng, `run.py` chứa cả logic nhận dạng lại. Một số hàm bị viết lặp lại 4–6 lần (tâm box, chạm mép ảnh, đọc video, danh sách trạng thái track).
+- **Quyết định:**
+  - Mọi file trong `src/`, `tools/`, `tests/` đổi sang tên tiếng Việt không dấu; tên hàm, biến trong code vẫn là tiếng Anh. Thư mục khung (`src/ tools/ tests/ docs/ data/ outputs/`) và các file `config.yaml`, `README.md`, `requirements.txt` giữ tên. Tên riêng (Kalman, Hungarian, Kruskal, EPFL, track, tracklet) được giữ trong tên tiếng Việt. Tránh chữ mơ hồ khi bỏ dấu: `mau_sac` (màu), không dùng `mau`.
+  - `src/` chia theo bước: `chung/` (dùng chung), `san/` (bản đồ sàn), `tim_nguoi/` (bước C), `bam_nguoi/` (bước D), `dac_trung/` (bước F), `danh_tinh/` (ID chung, bước G), `cham_diem/`, `he_thong/` (luồng chạy), `hien_thi/` (vẽ). `run.py` thành `chay.py`. `tools/` thành package, mọi công cụ chạy bằng `python -m tools.<tên>`.
+  - Các hàm lặp được gom vào `src/chung/` (`hop.py`, `video.py`, `trang_thai.py`, `tep_csv.py`, `cau_hinh.py`). Bộ bám người tách thành `bo_bam.py` (thứ tự các bước) + `lien_ket.py`, `vong_doi.py`, `sinh_track.py`, `khuon_mau.py`.
+  - Code cũ `legacy/` đóng băng: chỉ thêm `legacy/utils.py` (bản sao cố định của `iter_video`, `iou`) và sửa 4 dòng import; `trace_tracking.py` chuyển vào `legacy/`.
+  - Các mục QĐ cũ trong file này giữ đường dẫn cũ vì là lịch sử. Bảng đổi tên ở [README.md](README.md) của docs.
+- **Cách kiểm:** trước khi sửa, chạy hệ thống cũ hai lần (kết quả giống hệt nhau, nên so được bằng mã băm). Sau mỗi bước sắp xếp, chạy đủ 3915 frame trên cả hai cảnh: `tracks.csv`, `detections.csv`, `tracks_linked.csv`, `global_ids_*.csv`, `summary.json` trùng từng byte với mốc (`python -m tools.so_khop_moc`). Bộ bám người tách xong còn được chạy song song với bản cũ trên cùng frame, so toàn bộ trạng thái track sau từng frame, ở 5 cấu hình công tắc: không lệch frame nào.
+- **Ghi chú:** giới hạn khoảng 200 dòng mỗi file và "mọi ngưỡng nằm trong config" là quy ước nên theo, không phải luật cứng (nhóm đính chính 2026-11-28). Luật cứng chỉ có hai: không học máy, chỉ video thật.
+
+## QĐ-37: Vị trí chân trên sàn là manh mối chính để giữ ID chung
+- **Trạng thái:** đã chốt (2026-11-28), nhóm chọn. Thay câu "homography là thông tin hình học **bổ trợ**" ở QĐ-02.
+- **Bối cảnh:** QĐ-35 đo được: chỉ dùng ngoại hình (màu áo, keypoint) thì ghép giữa hai camera gần như đoán mò (c0+c1: 0 trên 5 cặp kiểm được là đúng). Ảnh 360×288 cho rất ít keypoint (6–9 cặp khớp cho cùng một người), màu áo của nhiều người gần nhau (đồ tối). Trong khi đó, hiệu chỉnh camera EPFL cho mỗi camera một bảng chiếu ảnh → sàn, và chân của cùng một người nhìn từ hai camera rơi vào cùng một chỗ.
+- **Quyết định:** bước gán ID chung (cả hai chế độ, QĐ-38) dùng vị trí chân trên bản đồ sàn (mét) làm manh mối chính, màu áo/quần là manh mối phụ. Chi phí ghép (`src/danh_tinh/chi_phi.py`):
+  - bán kính với tới R(gap) = min(r0 + v_max·gap/fps, R_max): sau gap frame không thấy, người đó chỉ có thể ở trong vòng tròn này;
+  - chi phí sàn = d / R (cấm nếu d > R); chi phí màu = 1 − độ giống màu (cấm nếu quá khác);
+  - gộp = (w_sàn·sàn + w_màu·màu) / (w_sàn + w_màu), mặc định 0,7 / 0,3. Khi mất dấu lâu, R lớn nên vị trí phân biệt kém đi và màu tự có trọng lượng hơn.
+  - Chỉ tin điểm chân khi track đã xác nhận, không dính người khác, không chạm mép dưới/trái/phải ảnh, và cao 0,7–1,4 lần chiều cao người mong đợi (`src/san/diem_chan.py`).
+- **Vẫn giữ báo cáo tách riêng (QĐ-02):** mỗi lần chạy ra hai biến thể, `ngoai_hinh_san` (sàn là chính) và `ngoai_hinh` (chỉ ngoại hình). Kiểm tra QĐ-35 chỉ độc lập với biến thể `ngoai_hinh`.
+- **Giới hạn:** cần bản đồ sàn bằng mét (`camera.json` + file hiệu chỉnh). Thang 0,0185 m mỗi đơn vị EPFL là ước lượng của QĐ-35, nên để trong config (`floor_map.epfl_metres_per_unit`). Sàn không phẳng, chân bị che lâu, hai người đứng sát nhau vẫn có thể làm sai.
+
+## QĐ-38: Hai chế độ gán ID chung, dùng chung một lượt bám người
+- **Trạng thái:** đã chốt (2026-11-28), nhóm chọn.
+- **Bối cảnh:** ý tưởng của nhóm: camera A bám một người, người đó đi sang vùng của camera B (hoặc bị che, hoặc ra rồi vào lại) thì vẫn giữ đúng ID, không bị mất. Trước đây mỗi camera chạy riêng, sau đó ghép một-một giữa hai danh sách track (`ghep_mot_mot.py`), nên một người bị tách thành nhiều track thì phần lớn các mảnh nhận −1.
+- **Quyết định:** làm hai chế độ, nhóm so sánh cả hai:
+  - **trực tuyến** (`truc_tuyen`): các camera chạy song song từng frame (`src/he_thong/dong_bo.py`); ở frame t, bộ quản lý ID chung chỉ dùng các frame ≤ t để gán ngay;
+  - **ngoại tuyến** (`ngoai_tuyen`): chạy hết video rồi mới gán, được nhìn cả trước lẫn sau; giữ bước nối tracklet (QĐ-23).
+  - Bước gán ID không tác động ngược lại vào bộ bám, nên một lượt tìm người + bám người cho kết quả của cả hai chế độ (`system.mode: ca_hai`, mặc định). `tracks.csv` và `detections.csv` vẫn giống hệt trước.
+  - Hỗ trợ tối đa 4 camera (`cam_a` … `cam_d`), ghép theo mọi cặp camera.
+- **Kết quả ghi ra:** `outputs/he_thong/<cảnh>/<chế độ>/danh_tinh_<biến thể>.csv` (ID chung theo từng frame), `global_ids_<biến thể>.csv` (cho phép nhiều track cùng một ID chung), `cam_x/tracks_<biến thể>.csv`; `danh_tinh.json` đếm số người. Video kiểm tra: `python -m tools.video_danh_tinh`.
+- **Giới hạn:** chế độ trực tuyến vẫn "nhìn trước" 1500 frame đầu một lần để ước lượng chiều cao người (QĐ-26); đây là bước khởi động cho mỗi camera, giống hiệu chỉnh camera trước khi chạy thật.
+
+## QĐ-39: Gộp ngoại tuyến bằng Kruskal + union-find, có ràng buộc "không thể cùng người"
+- **Trạng thái:** đã chốt và đã gộp vào nhánh `danh-tinh` (2026-11-29). Chi tiết: [17_ngoai_tuyen.md](17_ngoai_tuyen.md).
+- **Bối cảnh:** ghép một-một hai danh sách track (`ghep_mot_mot.py`) làm phần lớn mảnh của một người bị tách thành nhiều track nhận −1 (QĐ-38). Chế độ ngoại tuyến được nhìn cả trước lẫn sau, nên có thể gộp nhiều đoạn thành một người.
+- **Quyết định:**
+  - Mỗi tracklet (đoạn track của một camera) là một đỉnh. Cạnh "cùng lúc" (hai camera cùng thấy chân ở cùng chỗ) và cạnh "nối tiếp" (đoạn sau bắt đầu khi đoạn trước vừa hết, chân trong bán kính với tới), chi phí theo QĐ-37.
+  - Cặp cấm (cannot-link): cùng camera mà có mặt chung quá `max_overlap_frames` frame; hai camera cùng thấy mà chân lệch hơn `covis_conflict_m`.
+  - Gộp tham lam kiểu Kruskal: duyệt cạnh từ rẻ đến đắt, dừng khi chi phí > `max_cost`, bỏ cạnh nếu hai đầu đã cùng nhóm hoặc vướng cặp cấm. Nhóm quản lý bằng union-find có tập cấm.
+  - Nút giới hạn số người `system.max_people` (−1 = tắt): ép gộp bằng cạnh nới lỏng; nhóm quá ngắn (`identity_offline.min_person_frames`) nhận −1.
+- **Phương án đã loại:** k-means (là học máy, bị cấm); Hungarian một lượt (chỉ ghép một-một, không gộp được nhiều mảnh).
+- **Không phải học máy:** không có tâm cụm, không ước lượng tham số từ dữ liệu; ngưỡng do nhóm đặt.
+- **Giới hạn:** tham lam không sửa lại nhóm đã gộp (gộp sai ở đầu kéo theo cả chuỗi); cạnh nối xa có thể rẻ hơn cạnh nối gần vì R lớn; biến thể chỉ ngoại hình dễ gộp người mặc giống nhau; `max_people` có thể ép track ma vào người thật.
+- **Mốc:** dùng chung số của QĐ-44 (phần bám người giống mốc 100%; bất biến ID chung đạt mọi tổ hợp; `system.max_people = 4` cho đúng 4 người; EPFL `ngoai_hinh_san` bắt được 11/40 cặp hình học).
+
+## QĐ-40: Luật gán trực tuyến và nút giới hạn số người
+- **Trạng thái:** đã chốt và đã gộp vào nhánh `danh-tinh` (2026-11-29). Chi tiết: [18_truc_tuyen.md](18_truc_tuyen.md).
+- **Bối cảnh:** chế độ trực tuyến (QĐ-38) phải quyết ngay từng frame, chỉ dùng frame ≤ t, mà vẫn giữ một ID cho một người qua che khuất và qua các camera.
+- **Quyết định:** `IdentityManager` chạy 7 bước mỗi frame: nhả track đã mất; Kalman trên sàn dự đoán; gắn chặt (track đã gắn giữ ID, không xét lại); luật tách (hai track cùng người mà chân lệch quá `split_distance_m` liên tục `split_frames` frame thì nhả track gắn sau); ghép bằng Hungarian giữa track đủ bằng chứng và người chưa có track ở camera đó; chờ quá `max_wait_frames` thì tạo người mới; ghi. Khi đã đủ `system.max_people` thì không tạo người mới mà ép vào người có chi phí nới lỏng nhỏ nhất, hoặc giữ −1.
+- **Phương án đã loại:** xét lại mọi gắn kết mỗi frame (ID nhảy qua lại).
+- **Giới hạn:** gắn nhầm ban đầu chỉ được sửa khi có hai camera cùng thấy; hai người đứng gần hơn `base_radius_m` hoặc mất dấu lâu thì chỉ còn màu; `max_people` mặc định −1 vì có thể ép track ma vào người thật.
+- **Mốc:** dùng chung số của QĐ-44 (phần bám người giống mốc 100%; bất biến ID chung đạt mọi tổ hợp; `system.max_people = 4` cho đúng 4 người; EPFL `ngoai_hinh_san` bắt được 17/40 cặp hình học).
+
+## QĐ-41: Bù phơi sáng / cân bằng trắng từng kênh trước mô hình nền
+- **Trạng thái:** đã chốt và đã gộp (2026-11-29). `src/tim_nguoi/bu_phoi_sang.py`, khối `detection.exposure`. Chi tiết: [19_bu_phoi_sang.md](19_bu_phoi_sang.md). **Quyết định của người dùng: bật `gain` cho mọi cảnh, ghi rõ giới hạn.**
+- **Bối cảnh:** camera tự chỉnh phơi sáng (AE) và cân bằng trắng (AWB) của cả khung hình. Cảnh không đổi mà mọi pixel đổi, MOG2 coi 20–79% khung là foreground, bộ bám sinh hàng trăm ID giả ("bão ID", QĐ-45).
+- **Quyết định:** trước khi đưa frame vào mô hình nền, đo hệ số sáng từng kênh rồi bù:
+  - `g_c = trung vị_{p∈S} I_c(p) / B_c(p)`, với B là ảnh nền của MOG2 và S là lưới mẫu nằm ngoài vùng có người;
+  - áp bằng `cv2.LUT`; không bù trong giai đoạn khởi động (`mog2_warmup_frames`);
+  - vùng chết `dead_band = 0,02`: mọi kênh |g − 1| nhỏ hơn mức này thì để nguyên frame;
+  - `skip_uniform_darkening`: cả ảnh tối đi đều thì không bù, vì khử bóng của MOG2 tự lo (MEVA cam_c giây 131: bù làm foreground 3,3% → 6,6%);
+  - mặc định `mode: gain`; `lut` (đường cong tông) là tùy chọn: tốt hơn ở MEVA nhưng làm EPFL c2_c3 xấu (`so_id` 55 → 71).
+- **Phương án đã thử và loại:** vùng chết 0,05 (video thật xấu hẳn, MEVA cam_a 64 ID); `lut` làm mặc định.
+- **Số đo** (gộp chung các agent A, C, D):
+
+  | Cảnh | Trước | Sau |
+  |---|---|---|
+  | hành lang cam_a: `so_id` | 31 | 14 |
+  | hành lang cam_a: `phu_nguoi` | 0,795 | 0,873 |
+  | hành lang cam_a: `track_ma` | 0,044 | 0,024 |
+  | hành lang cam_b: `so_id` | 35 | 22 |
+  | hành lang cam_b: `phu_nguoi` | 0,750 | 0,783 |
+  | MEVA cam_a: `so_id` | 26 | 20 |
+  | MEVA cam_b: `so_id` | 91 | 58 |
+  | foreground đỉnh hành lang | 79% | 8% |
+
+- **Giới hạn** (xem lại ở đợt 2):
+  - EPFL c0_c1 cam_b `so_id` 16 → 19 (dung sai +2);
+  - EPFL c2_c3 cam_a `phu_nguoi` giảm 0,013 (dung sai −0,01) và `nhay` 3 → 6 (dung sai +1);
+  - kiểm sàn của đường cũ (`goc`) ít cặp khớp hơn (3 → 2, 6 → 2; số nhỏ);
+  - EPFL không còn giống mốc từng byte, vì camera EPFL cũng tự chỉnh sáng (|g − 1| tới 0,07–0,20);
+  - chưa xử lý ánh sáng cục bộ (nắng qua cửa MEVA cam_b).
+- **Không phải học máy:** chỉ là tỉ số độ sáng và trung vị; hệ số tính lại ở từng frame, không học gì từ dữ liệu.
+
+## QĐ-42: Thu nhỏ khung một lần ở đầu vào (độ phân giải xử lý)
+- **Trạng thái:** đã chốt và đã gộp (2026-11-29), `processing.max_width: 640`, `processing.interpolation: area`. Chi tiết: [20_co_xu_ly.md](20_co_xu_ly.md).
+- **Bối cảnh:** khoảng 25 ngưỡng pixel (`min_area`, `max_area`, kernel hình thái, `exclude_margin_px`, `height_model.bin_px`...) được hiệu chỉnh ở thang EPFL 360×288. Video tự quay `hanh_lang_tu_quay/cam_a` là 1280×720: người đứng gần vượt `max_area` nên bị bỏ, nhiễu nén nhỏ lọt qua `min_area`.
+- **Quyết định:** thu nhỏ khung một lần ở đầu vào (`s = min(1, max_width / W)`, `cv2.INTER_AREA`) thay vì nhân từng ngưỡng với s hoặc s².
+- **Lý do:**
+  - mọi ngưỡng đã hiệu chỉnh giữ nguyên nghĩa ở thang EPFL;
+  - nhanh hơn khoảng 4 lần ở 1280×720;
+  - INTER_AREA làm mịn nhiễu nén.
+- **Tọa độ:** box, mô hình chiều cao, `image_size` và ảnh debug đều trả về tọa độ GỐC. Detector và tracker giữ mô hình chiều cao ở tọa độ xử lý.
+- **Kết quả:**
+  - EPFL, MEVA và `hanh_lang` cam_b có s = 1 nên kết quả giữ nguyên từng byte (đã kiểm);
+  - `hanh_lang` cam_a: `so_id` 132 → 31, `phu_nguoi` 0,573 → 0,795, `track_ma` 0,167 → 0,044; mô hình chiều cao được chấp nhận (lệch 0,067, mốc bị loại ở 0,20).
+- **Giới hạn:** người rất xa vốn nhỏ thì còn ít pixel hơn sau khi thu nhỏ; camera có cỡ lẻ thì s_x và s_y hơi khác nhau (dùng hai hệ số riêng). Không phải học máy: chỉ là nội suy ảnh.
+
+## QĐ-43: Sinh track bền vững (khung bão, track đứng yên, bảng chiều cao dự phòng)
+- **Trạng thái:** đã chốt và đã gộp (2026-11-29). `src/bam_nguoi/{sinh_track,vong_doi,bo_bam}.py`, `src/tim_nguoi/{chieu_cao,bang_chieu_cao}.py`, `ConstantVelocityKalman.stop()`. Chi tiết: [21_sinh_track_ben_vung.md](21_sinh_track_ben_vung.md).
+- **Bối cảnh:** khi nhiễu toàn khung (QĐ-41, QĐ-45) hay người đứng yên lâu, bộ bám sinh track giả hoặc để box của track `static` trôi ra khỏi khung theo vận tốc cũ.
+- **Quyết định:**
+  - **Khung bão:** frame có tỉ lệ foreground > `people_tracker.birth_max_foreground_share` (0,3) thì không sinh track mới; track đang có vẫn cập nhật bình thường.
+  - **Track đứng yên:** khi track `static` quá `static_stop_after_frames` (5) frame thì đặt vận tốc Kalman về 0 (`ConstantVelocityKalman.stop()`); track `static` có dưới `static_min_visible_fraction` (85%) box nằm trong ảnh thì kết thúc.
+  - `tentative_max_misses` = 0 (giữ tắt): đã thử 1–2 thì tăng ID và track ma.
+  - **Bảng chiều cao dự phòng** (`bang_chieu_cao.py`): dùng phân vị và nội suy tuyến tính khi không có đường thẳng chiều cao. Đã có code nhưng **CHƯA nối vào hệ thống** (để đợt 2).
+- **Số đo** (agent C riêng):
+  - EPFL nằm trong dung sai QĐ-34;
+  - box track `static` lệch khỏi khung > 30 px: MEVA cam_b 434 → 0, hành lang cam_a 135 → 5;
+  - hành lang `phu_nguoi` cả video giảm 0,015, nhưng trên frame yên giữ nguyên (0,845 = 0,845): phần giảm chỉ ở giây bão (box giả).
+- **Giới hạn:** ngưỡng 0,3 là hiệu chỉnh tay, người đứng rất đông trong khung nhỏ có thể bị tính là bão; người thật bước vào đúng lúc khung bão chậm có ID. Không phải học máy: chỉ là tỉ lệ, đếm frame, phân vị.
+
+## QĐ-44: Nối hai chế độ ID chung vào `chay.py`
+- **Trạng thái:** đã chốt và đã gộp (2026-11-29). Chi tiết: [12_he_thong.md](12_he_thong.md), [17](17_ngoai_tuyen.md), [18](18_truc_tuyen.md).
+- **Quyết định:**
+  - `chay.py --che-do truc_tuyen|ngoai_tuyen|ca_hai|goc`: `goc` là đường cũ ghép một-một cam_a ↔ cam_b, giữ để so sánh;
+  - kết quả mỗi chế độ nằm trong `truc_tuyen/`, `ngoai_tuyen/`; thêm `danh_tinh.json` (số liệu ID chung, không có thời gian) và `thoi_gian.json` (thời gian từng bước, riêng ra để các file khác so từng byte được);
+  - cam_c cũng có ID chung; `tile()` ghép được các camera khác cỡ; `video_danh_tinh` bỏ khung bản đồ sàn khi không có vị trí sàn.
+- **Số đo:**
+  - phần bám người giống mốc 100% (bước ID chung không tác động ngược vào bộ bám), chạy lại cho kết quả giống hệt;
+  - bất biến ID chung đạt ở mọi tổ hợp; `max_people = 4` cho đúng 4 người;
+  - EPFL `ngoai_hinh_san`: bắt được 17/40 cặp hình học (trực tuyến), 11/40 (ngoại tuyến);
+  - thời gian chế độ ngoại tuyến: 140–190 s mỗi cảnh.
+- **Giới hạn:**
+  - còn 7–13 cặp lệch trên sàn (đích đợt 3: khớp ≥ 0,6 / ≥ 0,8; lệch ≤ 2);
+  - biến thể `ngoai_hinh` lệch gấp 3–6 lần số khớp (QĐ-35);
+  - chế độ trực tuyến có track mang nhiều ID chung (`track_nhieu_gid`), vì gán theo từng frame.
+
+## QĐ-45: Thước đo độ bền theo từng giây ("bão ID")
+- **Trạng thái:** đã chốt (2026-11-29), đã gộp. `src/cham_diem/do_ben.py`, `tools/chan_doan_do_ben.py`, cột `--do-ben` của `tools/hieu_chinh.py`. Chi tiết: [22_do_ben.md](22_do_ben.md).
+- **Bối cảnh:** video tự quay có nhiễu toàn khung kéo dài vài giây (đổi cân bằng trắng hoặc phơi sáng). MOG2 coi 60–78% khung là foreground, bộ bám sinh hàng trăm ID ("bão ID"; hành lang cam_a có 155 ID mới trong một giây). Bài chấm QĐ-34 chỉ cho một con số cả video nên không thấy bão.
+- **Quyết định:** thêm thước đo độ bền cắt theo từng giây, chạy đúng pipeline thật. Các số đo: `fg_p99_giay`, `so_giay_bao`, `cua_so_bao`, `id_moi_max_giay`, `id_xac_nhan_moi_max_giay`, `so_id_tho`, hệ số sáng B/G/R, `dong_y_luc_yen`.
+- **Ngưỡng đo là hằng trong code, không đưa vào config** (như QĐ-34/35, để không ai chỉnh thước cho đẹp số): `BURST_FG = 0,2`, `CALM_IOU = 0,5`, `CALM_MARGIN_S = 1`.
+- **Cổng của thước:** đỉnh foreground theo giây ≥ 0,6 và `cua_so_bao` phải phủ đúng giây bão.
+- **Mốc (commit cc98b07):**
+  - hành lang cam_a: bão giây 26–29, đỉnh 0,78; cam_b: giây 44–45, đỉnh 0,78;
+  - meva cam_b: tối đa 47 ID mới mỗi giây;
+  - ID thô: hành lang 860 / 180, meva 110 / 668 / 150;
+  - thêm: EPFL c2_c3 cam_a cũng có bão phơi sáng ở frame 803–855 (foreground 0,66), do người áo đen đi sát camera.
+- **Giới hạn:** nhiễu cục bộ nhỏ (< 0,2) không tính là bão; cảnh đông người có foreground cao thật thì phải đối chiếu hệ số sáng. Không phải học máy: chỉ đếm, trung vị, phân vị và ghép Hungarian.
+
+### QĐ-43 bổ sung (2026-11-30): bậc thang ước lượng chiều cao
+- **Quyết định:** cửa sinh track chọn mô hình chiều cao theo bậc, thử từ trên xuống: (1) đường thẳng từ box thô; (2) đường thẳng từ box đã làm sạch (bỏ frame bão, box sát mép, box "kẹt trần" diện tích; dùng `max_residual` 0,15); (3) bảng chiều cao dự phòng theo dải y_chân (`bang_chieu_cao.py`, phân vị + nội suy); (4) không có mô hình. Bậc dùng được ghi ở `height_tier.json`. Thêm khóa `people_tracker.new_track_max_inside_ratio` (1,01 = tắt).
+- **Vì sao thô trước làm sạch:** làm sạch cho EPFL làm đường tệ đi (độ lệch 0,018 → 0,091), nên chỉ làm sạch khi đường thô bị loại.
+- **Số đo:** EPFL, hành lang, MEVA cam_a: bậc thô, kết quả giống từng byte; MEVA cam_b: bậc sạch, ID thô 431 → 136, sau nối 58 → 35, `track_ma` 0,102 → 0,063, `phu_nguoi` -0,015 (kiểm mắt: box ma ở lan can); MEVA cam_c: bảng dự phòng, giống HEAD.
+- **Giới hạn:** ID mới mỗi giây còn MEVA cam_b 18, hành lang cam_b 14 (đích ≤ 6): mảnh "độc lập ngắn" và "thay track vừa mất". Giữ khung bão 0,3 (0,2: `phu_nguoi` -0,025; 0,15: -0,047). `new_track_max_inside_ratio` 0,85 làm hành lang cam_b tăng 3 ID nên để tắt. Không phải học máy: phân vị, hồi quy đường thẳng, nội suy.
+
+### QĐ-45 bổ sung (2026-11-30): kiểm lượt chuyển camera bằng mắt
+- **Quyết định:** `python -m tools.danh_sach_chuyen_camera` lấy mẫu rải đều các lượt một người rời camera này và hiện ở camera kia (`noi_tiep`), cắt clip cạnh nhau; người xem điền cột `danh_gia` = `dung` / `sai` / `khong_ro`, rồi `--doc-danh-gia` tính tỉ lệ đúng. Hằng trong code: `MAX_GAP_S` 10 s, `MERGE_GAP_S` 1 s. Đọc video tuần tự (không tua, vì tua mp4 lệch vài frame). `khoanh_dap_an` nay gõ ID nhiều chữ số rồi Enter.
+- **Giới hạn:** kiểm bằng mắt không tuyệt đối khách quan (mẫu rải đều, không chọn tay; nên ≥ 2 người xem); không đo được lượt bỏ sót. MEVA bản HEAD chỉ có 13 lượt `noi_tiep` mỗi chế độ (dưới mốc 15).
+
+### QĐ-46: Lọc ánh sáng cục bộ (nắng qua cửa, đèn hắt)
+- **Trạng thái:** đã gộp (f9f96b2), **BẬT mặc định theo lựa chọn của người dùng 2026-11-30** (`detection.local_light.enabled: true`). Chi tiết: [19](19_bu_phoi_sang.md).
+- **Bối cảnh:** hệ số bù cả ảnh (QĐ-41) không xử lý được một vùng sáng lên (MEVA cam_b: nắng qua cửa mở, tường hắt sáng): p99 foreground theo giây 0,299, 10 giây bão.
+- **Quyết định:** pixel foreground sáng lên vừa phải (r = I/B trong [1,02; 2,5]) mà giữ vân (NCC ≥ 0,85; nền phẳng dùng luật r mượt σ_r/μ_r < 0,10) và giữ sắc độ (lệch ≤ 0,05) thì trả về nền. Thêm `exposure.uniform_darkening_spread` 0,02 và `mog2_var_min` 4,0.
+- **Số đo:** MEVA cam_b p99 0,299 → 0,146, giây bão 10 → 0, `so_id` 58 → 33, `track_ma` 0,111 → 0,055; hành lang cam_b ID thô 89 → 38; `phu_nguoi` MEVA không giảm.
+- **Giới hạn:** EPFL c0_c1 cam_a `so_id` 34 → 37, vượt dung sai +2 của QĐ-34 đúng 1 ID (người dùng chấp nhận; `brighten_min` 0,03 và `smooth_max` 0,05 vẫn 37); các chỉ số EPFL khác trong dung sai. Khung cửa cháy sáng và người bước vào là thay đổi thật nên vẫn là foreground; ~47 ms/frame khi nhiều foreground. Đã thử và loại: NCC thuần (chỉ lọc ~1%), `mog2_var_min` 9–25, `uniform_darkening_spread` 0,05–1,0. Không phải học máy: tương quan chéo chuẩn hóa và tỉ số.
+
+### QĐ-47: ID chung đợt 2
+- **Trạng thái:** đã gộp (cd7f151). Chi tiết: [17](17_ngoai_tuyen.md), [18](18_truc_tuyen.md).
+- **Nguyên nhân bắt thiếu cặp:** cạnh nối tiếp yếu được Kruskal gộp trước cạnh cùng lúc, tạo nhóm 19–26 tracklet lẫn người.
+- **Quyết định:** (a) `identity.covis_cost_scale` 0,01 để cạnh cùng lúc gộp trước; (b) `covis_min_frames` 10 → 5 (đổi giá trị đã hiệu chỉnh); (c) chân lấy lỏng cho cặp cấm; (d) `identity.appearance_max_cost` 0,6 cho biến thể `ngoai_hinh`; (e) `bo_tri_camera.json` khai camera nào chung khung (MEVA: cam_c không chung; người dùng xác nhận); (f) `identity_online.covis_first` và `identity.gray_world_per_frame` (false); (g) `chay.py --tu-ket-qua <thư mục>` chạy lại riêng bước ID chung (~1 phút), kết quả giống hệt chạy đầy đủ.
+- **Số đo** (kiểm sàn QĐ-35, biến thể `ngoai_hinh_san`, KHÔNG độc lập vì ID chung cũng dùng chân trên sàn): ngoại tuyến c0_c1 khớp 11/40 lệch 6 → 33/40 lệch 1; c2_c3 6/37 lệch 9 → 31/37 lệch 3; trực tuyến c0_c1 24 → 26/40 lệch 6 → 7; c2_c3 16 → 30/37 lệch 6 → 7. `ngoai_hinh` (độc lập): ngoại tuyến c0_c1 7/40 lệch 34 → 25; c2_c3 8/37 lệch 24 → 16.
+- **Giới hạn:** lệch ≤ 2 chưa đạt ở chế độ trực tuyến (7 cả hai cảnh) và ngoại tuyến c2_c3 (3); `ngoai_hinh` vẫn gần như đoán; trực tuyến c0_c1 `track_nhieu_gid` 14 → 19. Không phải học máy: Kruskal, union-find, khoảng cách trên sàn.
+
+### QĐ-48: Bỏ cam_c khỏi cảnh MEVA
+- **Quyết định (người dùng, 2026-11-30):** cảnh `meva_truong_hoc` chỉ còn cam_a (G420) và cam_b (G419). Cam_c (G423, hành lang) bỏ vì người chỉ cao 20–30 px, không kiểm bằng mắt được và không chung khung với hai camera kia. Bản sao giống hệt giữ ở `data/goc/meva_truong_hoc/xu_ly/G423_640.mp4`. `bo_tri_camera.json` giữ (code bỏ qua cặp có camera vắng). Bỏ mọi chỉ tiêu riêng của cam_c.
+- **Giới hạn:** hết dữ liệu cho trường hợp "camera không chung khung"; chỉ tiêu cam_c trong bảng cổng cũ không còn ý nghĩa.
+
+- **Số đo cuối đợt 3 (2026-11-30, local_light bật):** ID mới mỗi giây MEVA cam_b 34 → 15, ID xác nhận 5 (đích ≤ 6 và ≤ 2: chưa đạt); MEVA cam_b ID sau nối 33; fg p99 0,146.

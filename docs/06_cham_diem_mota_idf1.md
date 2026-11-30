@@ -1,6 +1,6 @@
 # 06. Chấm điểm bám người: MOTA, MOTP, IDF1
 
-> Code: `src/evaluation/mot_metrics.py`. Chạy: `python -m src.evaluation.metrics track <tracks.csv> <gt_tracking.csv>`, lệnh in thêm bảng "MOT metrics".
+> Code: `src/cham_diem/mota_idf1.py`. Chạy: `python -m tools.cham_diem track <tracks.csv> <gt_tracking.csv>`, lệnh in thêm bảng "MOT metrics".
 > Gặp từ khó thì tra [tu_dien_thuat_ngu.md](tu_dien_thuat_ngu.md).
 
 ## Bài toán
@@ -16,7 +16,7 @@ Khi bảo vệ, hội đồng thường hỏi "so với chuẩn nào?" (XLA 3.4)
    - **FN (bỏ sót):** người có trong đáp án mà không track nào khớp.
    - **FP (báo nhầm):** track không khớp người nào.
    - **IDSW (đổi tên nhầm):** một người trong đáp án bị khớp với track khác so với lần khớp trước.
-3. Chỉ dùng track ở trạng thái `confirmed`, giống `src/evaluation/metrics.py`.
+3. Chỉ dùng track ở trạng thái `confirmed`, giống `src/cham_diem/diem_bam.py`.
 
 ## Công thức
 
@@ -29,13 +29,13 @@ Khi bảo vệ, hội đồng thường hỏi "so với chuẩn nào?" (XLA 3.4)
 ## MOTA và IDF1 khác nhau thế nào?
 
 - **MOTA nặng về "tìm có đủ người không".** Đổi tên nhầm chỉ bị trừ 1 lần mỗi lần đổi.
-- **IDF1 nặng về "giữ đúng tên suốt video".** Ví dụ trong `tests/test_mot_metrics.py`: hai người bị tráo tên đúng giữa video, MOTA vẫn đạt 0,9 nhưng IDF1 chỉ còn 0,5.
+- **IDF1 nặng về "giữ đúng tên suốt video".** Ví dụ trong `tests/test_mota_idf1.py`: hai người bị tráo tên đúng giữa video, MOTA vẫn đạt 0,9 nhưng IDF1 chỉ còn 0,5.
 
 Đề tài coi trọng việc giữ đúng tên (để nhận dạng lại giữa hai camera), nên phải báo cáo **cả hai**.
 
 ## Kiểm tra nhanh
 
-Lấy đáp án làm "kết quả" rồi chấm so với chính nó: phải ra MOTA = 1, MOTP = 1, IDF1 = 1. Test `tests/test_mot_metrics.py` kiểm tra đúng điều này. Nếu đáp án chỉ khoanh ở các frame mốc, thì chỉ các frame có đáp án được chấm.
+Lấy đáp án làm "kết quả" rồi chấm so với chính nó: phải ra MOTA = 1, MOTP = 1, IDF1 = 1. Test `tests/test_mota_idf1.py` kiểm tra đúng điều này. Nếu đáp án chỉ khoanh ở các frame mốc, thì chỉ các frame có đáp án được chấm.
 
 ## Khi nào số liệu gây hiểu nhầm
 

@@ -19,6 +19,8 @@
 | **frame** (khung hình) | Một tấm ảnh trong video. |
 | **fps** | Số tấm ảnh trong mỗi giây video. Video 30 fps có 30 tấm mỗi giây. |
 | **CFR / VFR** | CFR là số tấm mỗi giây cố định, VFR là thay đổi. Điện thoại hay quay kiểu VFR, làm hai video lệch giờ nhau dần dần, nên phải đổi sang CFR trước khi xử lý. |
+| **vỏ chứa video** (container: .mp4, .mkv, .avi…), **nén không mất dữ liệu** (lossless, ví dụ FFV1) | File video gồm phần hình đã nén và một "vỏ" bọc ngoài. Đổi vỏ (ví dụ .mpg sang .mkv) mà giữ nguyên phần hình thì ảnh không đổi chút nào. Nén không mất dữ liệu nghĩa là giải nén ra đúng từng điểm ảnh như trước, khác với nén thường (mp4) làm ảnh xấu đi một chút mỗi lần nén lại. |
+| **mã thời gian** (time-code) | Dòng giờ:phút:giây chạy trên ảnh của camera an ninh. Dùng để căn hai camera cho cùng thời điểm: hai frame có cùng mã thời gian là cùng một lúc. |
 | **độ phân giải, resize** | Độ phân giải là kích thước ảnh tính bằng pixel. Resize là thu nhỏ hoặc phóng to ảnh. "Giữ tỉ lệ" nghĩa là không bóp méo: video 16:9 thu về 640×360, chứ không phải 640×480. |
 | **ảnh xám** (grayscale) | Ảnh chỉ có độ sáng, không có màu. Nhiều bước chạy trên ảnh xám cho nhanh. |
 | **kênh màu, BGR** | Mỗi pixel màu gồm 3 con số: lượng xanh dương, xanh lá và đỏ. OpenCV xếp theo đúng thứ tự xanh dương – xanh lá – đỏ, nên gọi là BGR. |
@@ -27,6 +29,7 @@
 | **mask** (mặt nạ) | Ảnh đen trắng: chỗ trắng là "được xét" hoặc "có vật", chỗ đen là "bỏ qua" hoặc "không có gì". |
 | **crop** | Cắt riêng phần ảnh chứa một người. |
 | **chân máy** (tripod), **camera cố định** | Camera đứng yên tuyệt đối. Đây là điều bắt buộc, vì cách tìm người dựa vào việc nền không đổi. |
+| **phơi sáng tự động (AE), cân bằng trắng tự động (AWB)** | Điện thoại tự chỉnh độ sáng (AE) và tông màu (AWB) của **cả** khung hình theo những gì nó đang thấy. Khi một người mặc đồ tối đi sát camera, cả ảnh có thể sáng lên hoặc ngả màu ấm hơn dù cảnh không đổi. Bước trừ nền so từng pixel với nền đã nhớ, nên lúc đó gần như cả ảnh bị coi là chuyển động. Trên nhiều điện thoại, chạm giữ màn hình (khóa AE/AF) chỉ khóa sáng và nét, không khóa màu. |
 
 ## 2. Tìm người (bước C)
 
@@ -53,7 +56,7 @@
 | **ổn định hình** (video stabilization) | Bù việc camera bị trôi hoặc rung: dời và xoay mỗi frame cho khớp với frame đầu, để nền đứng yên trở lại trước khi trừ nền. |
 | **phép biến đổi affine** | Cách dời, xoay và phóng to/thu nhỏ đều cả bức ảnh, mô tả bằng một ma trận 2×3. Ổn định hình dùng loại chỉ có dời + xoay + co giãn đều (4 ẩn). |
 | **độ trôi camera** (camera drift) | Khung hình xê dịch dần so với lúc bắt đầu quay, thường do cầm tay hoặc chân máy không chắc. Mỗi frame trôi rất ít nhưng cộng dồn thành nhiều. |
-| **đáp án** (ground truth, GT) | Kết quả đúng do người gán tay: ở mỗi frame mốc, mỗi người được khoanh khung và có tên. Có đáp án mới chấm được MOTA, IDF1. Video của nhóm hiện chưa có; nhóm khoanh bằng `tools/annotate.py` |
+| **đáp án** (ground truth, GT) | Kết quả đúng do người gán tay: ở mỗi frame mốc, mỗi người được khoanh khung và có tên. Có đáp án mới chấm được MOTA, IDF1. Video của nhóm hiện chưa có; nhóm khoanh bằng `tools/khoanh_dap_an.py` |
 | **top view** (bản đồ sàn nhìn từ trên xuống) | Hình chiếu của mặt sàn như nhìn từ trần nhà xuống. File hiệu chỉnh EPFL đổi điểm trong ảnh thành điểm trên bản đồ sàn này |
 | **video thật** | Video quay bằng camera thật. Dự án **chỉ dùng video thật do nhóm đưa** (QĐ-31, QĐ-32), không dùng ảnh hay video do máy vẽ |
 | **track trùng** (duplicate track) | Một người mà có hai track, tức hai tên, cùng lúc. Thường do một mảnh của người đó (đầu hoặc chân) bị coi là người mới. |
@@ -198,3 +201,46 @@
 | **nối tracklet** | Sau khi bám người xong, nối các đoạn track bị đứt của cùng một người: đoạn sau bắt đầu sau đoạn trước, ở gần chỗ đoán theo vận tốc, và cùng màu áo. |
 | **ngưỡng có độ trễ** (hysteresis) | Dùng hai ngưỡng khác nhau cho "vào" và "ra", để trạng thái không chập chờn khi giá trị dao động quanh một ngưỡng. Ví dụ: vào cụm gộp cần 60%, ở lại chỉ cần 30%. |
 | **tráo tên** (ID switch) | Hai người bị đổi tên cho nhau, hoặc một người bị gán tên của người khác. |
+| **ID chung** (global ID) | Một con số cho một người thật, giữ nguyên ở mọi camera và suốt video. Khác với tên track, thứ đổi mỗi lần bám lại. |
+| **tracklet** | Một đoạn track của một camera. Một người bị che hoặc ra vào khung hình thì thành nhiều tracklet; bước gộp ID chung ghép chúng lại thành người. |
+| **bản đồ sàn** (FloorMap) | Tấm bản đồ nhìn từ trên xuống mặt sàn, tính bằng mét. Mỗi camera có một ma trận đổi điểm chân trong ảnh thành chỗ đứng trên bản đồ này. |
+| **điểm chân tin được** | Điểm chân của hộp, chỉ dùng khi hộp bao trọn người: track đã xác nhận, không dính người khác, không chạm mép ảnh, cao đúng cỡ người. |
+| **bán kính với tới** | Vòng tròn quanh chỗ cuối cùng thấy một người, mà người đó có thể đã đi tới sau một lúc: `min(r₀ + tốc độ × thời gian, R_max)`. Ngoài vòng tròn thì không thể là người đó. |
+| **cặp cấm** (cannot-link) | Hai tracklet chắc chắn không phải một người (ví dụ cùng camera, cùng lúc, ở hai chỗ). Dù trông giống đến đâu cũng không được gộp. |
+| **union-find** (tập rời nhau) | Cách quản lý các nhóm: mỗi nhóm là một cây, gốc đại diện cho nhóm; hỏi "hai phần tử cùng nhóm không" bằng cách so hai gốc, gộp nhóm bằng cách nối gốc này vào gốc kia. |
+| **Kruskal** | Cách gộp tham lam: xếp các cặp từ giống nhất đến kém nhất, lần lượt gộp nếu chưa cùng nhóm và không bị cấm. Không phải học máy. |
+| **tham lam** (greedy) | Mỗi bước chọn cái tốt nhất lúc đó và không quay lại sửa. Nhanh, nhưng một lựa chọn sai ở đầu có thể kéo theo lỗi về sau. |
+| **cạnh "cùng lúc" / "nối tiếp"** | Hai loại bằng chứng hai tracklet là một người: hai camera cùng thấy chân ở cùng chỗ cùng lúc; hoặc đoạn sau bắt đầu ngay chỗ đoạn trước vừa hết. |
+| **cạnh nới lỏng** | Cùng cặp nhưng bỏ các cổng mềm, chỉ dùng khi bị ép gộp vì giới hạn số người. |
+| **lockstep** (cùng nhịp) | Mọi camera cùng xử lý frame số t, xong hết rồi mới sang frame t+1. |
+| **gắn chặt** (sticky) | Track đã gắn ID chung thì giữ ID, không xét lại mỗi frame, để ID không nhảy qua lại. |
+| **luật tách** | Hai track cùng gắn một người mà chân lệch xa liên tục nhiều frame thì coi là gắn nhầm và nhả track gắn sau. |
+| **chế độ trực tuyến / ngoại tuyến** | Trực tuyến: gán ID ngay từng frame, chỉ dùng quá khứ. Ngoại tuyến: chạy hết video rồi mới gán, được nhìn cả trước lẫn sau. |
+| **biến thể `ngoai_hinh` / `ngoai_hinh_san`** | Hai cách gán ID chung, luôn báo cáo riêng: chỉ dùng ngoại hình (màu, keypoint); hoặc dùng thêm vị trí sàn làm manh mối chính. |
+| **độ phân giải xử lý** | Kích thước ảnh mà hệ thống thật sự dùng để tìm và bám người. Ảnh rộng hơn `processing.max_width` (640) được thu nhỏ một lần ở đầu vào; kết quả (hộp) vẫn ghi theo ảnh gốc. |
+| **nội suy `INTER_AREA`** | Cách thu nhỏ ảnh bằng cách lấy trung bình các pixel trong mỗi vùng vuông. Vì lấy trung bình nên làm mịn nhiễu nén; một công thức cố định, không phải học máy. |
+| **bão ID** | Vài giây mà bộ bám sinh hàng trăm ID mới, thường do nhiễu toàn khung (đổi cân bằng trắng, đổi phơi sáng) làm MOG2 coi gần hết khung là chuyển động. |
+| **phân vị 99** (p99) | Giá trị mà 99% số đo nhỏ hơn hoặc bằng nó. Dùng để lấy "đỉnh" của một giây mà không bị một frame lạ kéo lệch. |
+| **giây bão** | Giây có hơn 20% khung bị coi là foreground. |
+| **hệ số sáng** | Ảnh hiện tại sáng gấp bao nhiêu lần ảnh nền, tính riêng từng kênh màu B, G, R. Lệch khỏi 1 nhiều là camera đổi phơi sáng hoặc cân bằng trắng. |
+| **frame yên** | Frame cách mọi đoạn bão ít nhất 1 giây. |
+| **đồng ý lúc yên** (calm agreement) | Tỉ lệ khung phát hiện của lượt mốc còn được lượt mới tìm lại ở các frame yên. Gần 1 nghĩa là sửa đổi không làm hỏng lúc yên. |
+| **hệ số sáng từng kênh** | Tỉ số độ sáng frame hiện tại so với ảnh nền, tính riêng cho kênh B, G, R và lấy trung vị trên một lưới mẫu ngoài vùng có người. Chia mỗi kênh cho hệ số của nó là "bù" lại việc camera tự đổi phơi sáng hoặc cân bằng trắng (QĐ-41). |
+| **vùng chết** (dead band) | Khoảng quanh 1 (|hệ số − 1| < 0,02) mà hệ thống coi là "không đổi gì" nên để nguyên frame, không bù. Tránh bù vì những dao động quá nhỏ. |
+| **đường cong tông** (LUT, bảng tra) | Bảng cho mỗi mức sáng 0–255 một mức sáng mới. Chế độ `lut` của bù phơi sáng dùng đường cong riêng từng kênh, bù được kiểu thay đổi không đều; chế độ `gain` (mặc định) chỉ nhân cả kênh với một hệ số. |
+| **khung bão** | Frame mà hơn 30% khung bị coi là chuyển động (nhiễu toàn khung). Ở khung bão hệ thống không sinh track mới (QĐ-43), chỉ cập nhật track đang có. |
+| **bảng chiều cao dự phòng** | Bảng "ở chỗ chân này một người cao khoảng bao nhiêu" lập bằng phân vị và nội suy tuyến tính, dùng khi không kẻ được đường thẳng chiều cao. Không phải học máy. Từ QĐ-43 bổ sung đã nối: chỉ dùng khi đường thẳng thô và sạch đều bị loại. |
+| **bất biến ID chung** | Những điều luôn phải đúng với kết quả ID chung, và được kiểm tự động: một ảnh không có hai hộp cùng ID chung, số người không vượt số track cục bộ và không vượt `max_people`, và (chỉ ở ngoại tuyến) một track chỉ mang một ID chung. Kiểm bằng `cham_khong_dap_an --che-do ... --max-nguoi N`. |
+| **khớp / lệch trên sàn** | Cặp track được gán cùng ID chung mà chân cách nhau ≤ 0,75 m ở các frame cùng thấy thì "khớp"; xa hơn thì "lệch" (gần như chắc chắn ghép nhầm); quá ít frame chung thì "không kiểm được" (QĐ-35). |
+| **tương quan chéo chuẩn hóa (NCC)** | Số từ −1 đến 1 đo hai mảnh ảnh có cùng "hình dạng vân" không, bỏ qua việc cái nào sáng hơn. Dùng để nhận ra nắng chỉ làm tường sáng lên mà vân gạch vẫn y nguyên (QĐ-46). Công thức thống kê, không học máy. |
+| **vân bề mặt** | Chi tiết nhỏ trên bề mặt như gạch, vân tường. Tường sơn nhẵn không có vân nên NCC vô nghĩa. |
+| **đổi sáng cục bộ** | Chỉ một vùng ảnh sáng lên (nắng qua cửa, đèn hắt) trong khi màu và vân giữ nguyên; khác với camera tự đổi sáng cả khung. |
+| **sàn phương sai (`mog2_var_min`)** | Độ nhiễu tối thiểu MOG2 gán cho mỗi pixel nền, để nền quá phẳng không bị coi là chuyển động vì thay đổi nhỏ. |
+| **tỉ số sáng r** | r = I / B: độ sáng pixel hiện tại chia độ sáng nền. r = 1 là không đổi; r = 1,3 là sáng hơn 30%. |
+| **bậc ước lượng chiều cao** | Thứ tự thử: đường thẳng từ box thô → từ box đã làm sạch → bảng dự phòng → không có mô hình (QĐ-43). |
+| **bố trí camera (`bo_tri_camera.json`)** | Tệp khai camera nào có chung vùng nhìn. Không phải đáp án: chỉ để biết hai camera không chung khung thì một người không thể cùng lúc ở cả hai. |
+| **ràng buộc không cùng lúc** | Hai track thấy cùng lúc ở hai camera không chung khung thì chắc chắn là hai người khác nhau. |
+| **chân lấy lỏng** | Dùng cả điểm chân kém tin cậy hơn để kiểm cặp cấm, khi không đủ chân tin được. |
+| **cạnh cùng lúc / cạnh nối tiếp** | Cạnh cùng lúc: hai track được hai camera thấy cùng thời điểm (bằng chứng mạnh). Cạnh nối tiếp: một người rời camera này rồi hiện ở camera kia (bằng chứng yếu hơn). |
+| **chạy lại từ kết quả bám người** | `chay.py --tu-ket-qua <thư mục>`: tính lại riêng bước ID chung từ các `tracks.csv` đã có, ~1 phút. |
+| **lượt chuyển camera** | Một người rời camera này rồi xuất hiện ở camera kia trong vài giây; `noi_tiep` là lượt nối tiếp, `chong` là hai camera cùng thấy. |

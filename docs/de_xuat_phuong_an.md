@@ -250,7 +250,7 @@ Nội dung dưới đây chỉ còn giá trị lịch sử; code nằm ở commi
    - `global_ids.csv` với các cột `cam,track_id,global_id`.
    - `reid_scores.csv` với các cột `cam_a_track,cam_b_track,method,score`.
 
-   Đây đúng là định dạng mà `src/evaluation/metrics.py` hiện đã đọc được.
+   Đây đúng là định dạng mà `src/chung/tep_csv.py` hiện đã đọc được.
 
 ### H. Đánh giá và benchmark (XLA 2.14, 3.4)
 
@@ -294,17 +294,17 @@ src/
   reid.py          ma trận tương đồng, homography, ghép
   metrics.py       (giữ phần cũ) + MOTA/MOTP/IDF1, gán track → gt_id
   viz.py           overlay, ảnh minh họa từng bước (--explain)
-run.py             --stage detect|track|events|reid|all --scene <thư mục cảnh>
+chay.py             --stage detect|track|events|reid|all --scene <thư mục cảnh>
 tools/             annotate (thêm cột occluded), verify_gt, calibrate_floor, epfl_homography, tao_canh, hieu_chinh
 docs/              tài liệu này và tài liệu của từng module
 ```
 
 **Giữ lại và tái sử dụng:**
-- `src/common/utils.py`: `iter_video`, `iou`, `iou_matrix`, `Timer`, `set_seed`.
-- Toàn bộ `src/evaluation/metrics.py` và định dạng các file CSV.
+- `src/chung/hop.py` và `src/chung/video.py`: `iter_video`, `iou`, `iou_matrix`, `Timer`, `set_seed`.
+- Toàn bộ `src/cham_diem/diem_phat_hien.py`, `src/cham_diem/diem_bam.py`, `src/cham_diem/diem_nhan_dang.py`, `src/cham_diem/ghep_hop.py` và định dạng các file CSV.
 - Phần ROI, morphology và connected components trong `legacy/detector.py`.
-- `tools/annotate.py` và `tools/verify_gt.py`.
-- Phần manifest provenance trong `tools/trace_tracking.py`.
+- `tools/khoanh_dap_an.py` và `tools/kiem_tra_dap_an.py`.
+- Phần manifest provenance trong `legacy/trace_tracking.py`.
 - `tests/legacy/test_tracker_crossing.py`, dùng làm test chấp nhận cho tracker mới.
 - Tracker cũ được giữ lại trong git bằng một tag trước khi thay.
 

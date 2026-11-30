@@ -183,7 +183,7 @@ Hiện kiểm tra được những thứ không cần đáp án:
 - 1000 frame đầu có 7 tên cho tối đa 4 người;
 - cùng một người giống màu hơn hai người khác nhau.
 
-Muốn có MOTA, IDF1 thì nhóm phải tự khoanh đáp án ở các frame mốc bằng `tools/annotate.py`. Đó là việc của người,
+Muốn có MOTA, IDF1 thì nhóm phải tự khoanh đáp án ở các frame mốc bằng `tools/khoanh_dap_an.py`. Đó là việc của người,
 không để máy làm.
 
 **Chưa có `gt_reid.csv` thì sao biết ghép người giữa hai camera đúng hay sai?** (QĐ-35)
@@ -220,7 +220,7 @@ Có, khi tổng số bỏ sót, báo nhầm và đổi tên nhầm nhiều hơn 
 Mỗi cặp (người ở A, người ở B) được tính ba điểm giống nhau: keypoint, màu quần áo, và vị trí sàn (bổ trợ). Gộp ba điểm lại, rồi ghép một-một bằng Hungarian; cặp có điểm dưới ngưỡng thì để "không khớp ai". Kết quả "chỉ ngoại hình" và "ngoại hình + sàn" được báo cáo riêng.
 
 **Hệ thống chạy thế nào từ đầu đến cuối?** ([12](12_he_thong.md))
-Mỗi camera: tìm người bằng trừ nền, bám người bằng Kalman + Lucas-Kanade + Hungarian, rồi nối các đoạn track bị đứt của cùng một người. Sau đó, mô tả ngoại hình từng người và ghép người giữa hai camera. Lệnh `run.py` làm tất cả các bước và tự chấm điểm nếu có đáp án.
+Mỗi camera: tìm người bằng trừ nền, bám người bằng Kalman + Lucas-Kanade + Hungarian, rồi nối các đoạn track bị đứt của cùng một người. Sau đó, mô tả ngoại hình từng người và ghép người giữa hai camera. Lệnh `chay.py` làm tất cả các bước và tự chấm điểm nếu có đáp án.
 
 **Hai người đi qua nhau, tracker làm sao giữ đúng tên?** ([11](11_tracker_moi.md))
 Tracker nhận ra box chứa 2 người trước khi ghép, và không dùng box đó. Trong lúc dính nhau, người đứng trước (gần camera hơn) vẫn bám bằng Lucas-Kanade, người đứng sau đi theo Kalman. Khi tách ra thì ghép lại bằng vị trí đoán, ảnh mẫu và màu áo.
@@ -230,3 +230,116 @@ Một người bị mất dấu rồi xuất hiện lại thì nhận ID mới. 
 
 **Vì sao tracker hay tráo tên khi nhiều người dính nhau lâu, và nhóm sửa thế nào?** ([11](11_tracker_moi.md))
 Người ở mép cụm gộp chập chờn quanh ngưỡng "trong cụm / ngoài cụm", bị tính là mất dấu rồi bị xóa. Khi người đó hiện ra, track của người khác lấy mất box của họ. Nhóm sửa bằng **ngưỡng có độ trễ**: vào cụm cần 60% box nằm trong cụm, nhưng đã ở trong cụm thì chỉ cần 30%. Nhóm cũng cấm ghép lại nếu màu áo khác hẳn. IDF1 trung bình tăng từ 0,783 lên 0,806.
+
+## ID chung: bản đồ sàn và hai chế độ (16, 17, 18)
+
+> Viết theo code ở hai nhánh ngoại tuyến và trực tuyến; chi tiết có thể đổi khi gộp.
+
+**Kruskal và union-find có phải học máy không?** ([17](17_ngoai_tuyen.md), QĐ-39)
+Không. Đây là chia đồ thị có ràng buộc, giải tham lam bằng Kruskal (tối ưu tổ hợp). Không có tâm cụm như k-means, không ước lượng tham số từ dữ liệu, không có vòng "học". Mọi ngưỡng (tốc độ tối đa, bán kính, chi phí tối đa...) do nhóm tự đặt và chỉnh bằng dò lưới tay (hiệu chỉnh tham số).
+
+**Vì sao có hai chế độ ID chung?** ([17](17_ngoai_tuyen.md), [18](18_truc_tuyen.md), QĐ-38)
+Trực tuyến quyết ngay từng frame, chỉ dùng quá khứ, giống hệ thống chạy thật, nhưng không sửa được quyết định cũ. Ngoại tuyến chạy hết video rồi mới gộp, nhìn cả trước lẫn sau nên so được các đoạn cách xa. Cả hai dùng chung một lượt tìm người và bám người, nên so sánh được.
+
+**Bản đồ sàn đổi pixel sang mét thế nào? Vì sao chỉ chiếu chân?** ([16](16_ban_do_san.md))
+Nhân điểm chân `(x + w/2, y + h, 1)` với ma trận G 3×3 của camera (EPFL đo sẵn), chia cho toạ độ cuối, rồi nhân với 0,0185 m mỗi đơn vị. Chỉ chân chắc chắn chạm sàn; đầu và tay ở cao hơn nên bị chiếu sai chỗ.
+
+**Bán kính với tới là gì?** ([17](17_ngoai_tuyen.md))
+Người đi bộ không nhanh hơn `v_max` (2 m/giây), nên sau `gap` frame không thấy, người đó chỉ có thể ở trong vòng tròn bán kính `R = min(r₀ + v_max·gap/fps, R_max)` quanh chỗ cuối cùng. Chân ở ngoài vòng tròn thì cấm ghép. Mất dấu càng lâu, R càng lớn, vị trí càng ít phân biệt và màu áo càng có trọng lượng.
+
+**Cặp cấm (cannot-link) là gì? Vì sao duyệt một lượt là đủ?** ([17](17_ngoai_tuyen.md))
+Hai tracklet không thể cùng một người: cùng camera mà cùng có mặt quá 3 frame, hoặc hai camera cùng thấy mà chân lệch hơn 1,5 m. Gộp hai nhóm chỉ làm nhóm lớn thêm, nên cặp đã cấm thì mãi cấm, cặp đã cùng nhóm thì mãi cùng nhóm.
+
+**Kruskal tham lam có cho kết quả tối ưu không?** ([17](17_ngoai_tuyen.md))
+Không đảm bảo. Nó không sửa lại nhóm đã gộp, nên một cặp gộp sai ở đầu kéo theo cả chuỗi. Nhóm chấp nhận và báo giới hạn này.
+
+**Gắn chặt (sticky) là gì, vì sao không xét lại mỗi frame?** ([18](18_truc_tuyen.md))
+Track đã gắn ID thì giữ ID đó. Xét lại mỗi frame sẽ làm ID nhảy qua lại khi hai người đi gần nhau. Chỗ duy nhất sửa gắn nhầm là luật tách.
+
+**Luật tách để làm gì?** ([18](18_truc_tuyen.md))
+Nếu hai track cùng gắn một người mà chân cách nhau hơn 1 m liên tục 10 frame thì chắc chắn gắn nhầm; track gắn sau cùng bị nhả và bị cấm gắn lại vào người đó một lúc.
+
+**Kalman trên sàn: vì sao bỏ khi không camera nào thấy người đó?** ([18](18_truc_tuyen.md))
+Người đi bộ hay dừng hoặc quay đầu, đoán thẳng theo vận tốc cũ vài giây sẽ sai. Lúc đó chỉ dùng vòng tròn với tới quanh chỗ đo cuối. Kalman ở đây là bộ lọc ước lượng với nhiễu do nhóm đặt, không phải học máy.
+
+**`system.max_people` hoạt động ra sao, rủi ro gì?** ([17](17_ngoai_tuyen.md), [18](18_truc_tuyen.md), QĐ-39, QĐ-40)
+Khi đã đủ số người, không tạo người mới mà ép track mới vào người hợp nhất (trực tuyến) hoặc ép gộp bằng chi phí nới lỏng (ngoại tuyến). Ít ID hơn, nhưng một track ma có thể bị ép vào người thật. Mặc định −1 (tắt).
+
+**Vì sao dùng vị trí sàn làm manh mối chính mà không dùng ngoại hình?** (QĐ-37, QĐ-35)
+Đo ở EPFL cho thấy ghép chỉ bằng ngoại hình gần như đoán mò (ảnh 360×288 ít keypoint, nhiều người mặc đồ tối). Vị trí sàn dựa vào hình học camera. Nhóm vẫn báo cáo riêng biến thể chỉ ngoại hình, và kiểm tra QĐ-35 chỉ độc lập với biến thể đó.
+
+## Độ phân giải xử lý (20)
+
+**Vì sao thu nhỏ ảnh mà không chỉnh từng ngưỡng?** ([20](20_co_xu_ly.md), QĐ-42)
+Khoảng 25 ngưỡng pixel (diện tích, kernel, lề, ô chiều cao...) đã được hiệu chỉnh ở ảnh 360×288. Thu nhỏ khung một lần ở đầu vào thì mọi ngưỡng giữ nguyên nghĩa. Nhân từng ngưỡng với hệ số thì diện tích phải nhân s², kernel nhân s, rất dễ sót hoặc sai. Thu nhỏ cũng nhanh hơn khoảng 4 lần ở 1280×720.
+
+**Thu nhỏ có làm mất người nhỏ (người ở xa) không?** ([20](20_co_xu_ly.md))
+Có thể: người vốn nhỏ thì còn ít pixel hơn nữa. Nhóm đo bằng độ phủ `phu_nguoi` so với mốc. Ở `hanh_lang` cam_a độ phủ tăng 0,573 → 0,795 vì người đứng gần không còn vượt `max_area`. Nếu mất người xa thì nâng `processing.max_width`.
+
+**Thu nhỏ ảnh có phải học máy không?** ([20](20_co_xu_ly.md))
+Không. Đó là phép nội suy ảnh `INTER_AREA` (trung bình các pixel trong mỗi vùng), một công thức cố định, không có tham số học từ dữ liệu.
+
+## Độ bền: thước đo theo từng giây (22)
+
+**Thước đo độ bền có phải học máy không?** ([22](22_do_ben.md), QĐ-45)
+Không. Chỉ đếm, lấy trung vị, phân vị 99 theo từng giây, và ghép Hungarian trên số liệu. Các ngưỡng cố định do nhóm đặt, không học từ dữ liệu.
+
+**Vì sao không chỉ đếm số ID?** ([22](22_do_ben.md))
+Gộp nhầm nhiều người thành một cũng làm số ID giảm, nên số ID một mình dễ bị "ăn gian". Và một con số cho cả video không thấy được "bão ID" (vài giây nhiễu toàn khung sinh hàng trăm ID). Thước cắt theo giây để thấy bão, và kiểm cả lúc yên: `dong_y_luc_yen` gần 1 nghĩa là sửa lúc bão không phá kết quả lúc yên.
+
+**Vì sao ngưỡng của thước đo không nằm trong config?** ([22](22_do_ben.md), QĐ-34, QĐ-35, QĐ-45)
+Đó là định nghĩa của thước, giống ngưỡng IoU 0,5 của MOTA. Để trong config thì ai cũng chỉnh được thước cho đẹp số.
+
+## Bù phơi sáng (19)
+
+**Bù sáng có phải học máy không?** ([19](19_bu_phoi_sang.md), QĐ-41)
+Không. Chỉ là tỉ số độ sáng frame so với nền, lấy trung vị trên một lưới mẫu, rồi chia mỗi kênh màu cho hệ số đó. Hệ số tính lại ở từng frame, không có gì được học từ dữ liệu; các ngưỡng (vùng chết 0,02...) do nhóm đặt.
+
+**Sao không để MOG2 học nhanh hơn cho khỏi bù?** ([19](19_bu_phoi_sang.md), QĐ-28, QĐ-41)
+Tăng tốc học thì người đứng yên cũng bị nuốt vào nền nhanh hơn (QĐ-28: 0,005 làm người đứng yên khoảng 8 giây là biến mất). Nguyên nhân bão ID là camera đổi độ sáng cả khung, nên bù sáng sửa đúng nguyên nhân mà không hại người đứng yên.
+
+## Sinh track bền vững (21)
+
+**Khung bão là gì, vì sao không sinh track mới trong khung bão?** ([21](21_sinh_track_ben_vung.md), QĐ-43)
+Khung bão là frame mà hơn 30% ảnh bị coi là chuyển động, do nhiễu toàn khung chứ không phải do người. Mọi "vật" tìm được lúc đó gần như đều là giả; sinh track cho chúng thì ra hàng trăm ID ma. Track đang có vẫn được cập nhật bình thường, nên người thật không bị mất.
+
+**Vì sao track đứng yên phải đặt vận tốc Kalman về 0?** ([21](21_sinh_track_ben_vung.md), QĐ-43)
+Người đứng yên không còn box để sửa dự đoán. Nếu vận tốc cũ còn lại thì Kalman cứ dời box đi theo vận tốc đó, box trôi ra khỏi chỗ người đứng (đo trên MEVA cam_b: 434 box lệch > 30 px, sau sửa còn 0). Đặt vận tốc về 0 sau 5 frame thì box đứng yên cùng người.
+
+**Bảng chiều cao dự phòng có phải học máy không?** ([21](21_sinh_track_ben_vung.md), QĐ-43)
+Không. Chỉ là phân vị chiều cao trong từng dải vị trí chân và nội suy tuyến tính giữa các dải. Không có nhãn, không phân loại.
+
+## Hai chế độ ID chung (17, 18)
+
+**Kruskal / union-find có phải học máy không?** ([17](17_ngoai_tuyen.md), QĐ-39)
+Không. Đó là chia đồ thị có ràng buộc: gộp cặp giống nhất trước, bỏ cặp bị cấm. Không có tâm cụm (khác k-means), không ước lượng tham số từ dữ liệu; ngưỡng do nhóm đặt và chỉnh bằng dò lưới tay.
+
+**Vì sao hai chế độ cho số người khác nhau?** ([17](17_ngoai_tuyen.md), [18](18_truc_tuyen.md), QĐ-44)
+Trực tuyến quyết định ngay từng frame, chỉ dùng quá khứ, và không sửa quyết định cũ. Ngoại tuyến nhìn cả đoạn track và được gộp nhiều đoạn bằng cả tương lai, nên thường gọn hơn. Khác biệt là bình thường; nhóm báo cáo cả hai.
+
+**Vì sao biến thể chỉ ngoại hình lệch nhiều hơn biến thể có sàn?** ([17](17_ngoai_tuyen.md), QĐ-35, QĐ-44)
+Ở ảnh 360×288 màu áo và keypoint phân biệt người kém, nhiều người mặc đồ tối giống nhau, nên ghép chỉ bằng ngoại hình gần như đoán mò: số cặp lệch gấp 3–6 lần số cặp khớp. Biến thể có sàn dùng vị trí chân (hình học camera) làm manh mối chính nên đỡ lệch. Lưu ý kiểm tra sàn chỉ độc lập với biến thể chỉ ngoại hình.
+
+**Vì sao chế độ trực tuyến có track mang nhiều ID chung?** ([18](18_truc_tuyen.md), QĐ-44)
+Trực tuyến gán theo từng frame, chỉ dùng quá khứ. Khi luật tách phát hiện một track bị gắn nhầm (hai camera cùng thấy mà chân lệch xa), track được nhả và gắn lại, nên cùng một track có hai ID chung ở hai thời điểm. Bất biến cho phép điều này ở trực tuyến (chỉ đếm, `track_nhieu_gid`), nhưng bắt lỗi ở ngoại tuyến. Số này nên giảm ở đợt sau.
+
+## Đợt 2 (QĐ-43 bổ sung, 45, 46, 47, 48)
+
+**Vì sao ước lượng chiều cao thử box thô trước, làm sạch sau?** ([21](21_sinh_track_ben_vung.md), QĐ-43)
+Với EPFL, làm sạch làm đường thẳng tệ đi (độ lệch 0,018 → 0,091), nên chỉ làm sạch khi đường thô bị loại vì lệch quá 0,15.
+
+**Bảng chiều cao dự phòng có phải học máy không?** Không: phân vị và nội suy tuyến tính theo dải y_chân.
+
+**Vì sao không hạ ngưỡng khung bão xuống 0,2?** Đo: `phu_nguoi` giảm 0,025 (0,2) và 0,047 (0,15) vì người thật bị chặn khi khung đông.
+
+**Kiểm lượt chuyển camera bằng mắt có khách quan không?** ([QĐ-45](quyet_dinh_thiet_ke.md)) Không tuyệt đối: mẫu rải đều, không chọn tay, nên ≥ 2 người xem; không đo được lượt bị bỏ sót. Đọc video tuần tự vì tua mp4 lệch vài frame.
+
+**NCC có phải học máy không? Vì sao tường phẳng dùng luật khác?** ([19](19_bu_phoi_sang.md), QĐ-46) NCC là công thức thống kê của hai cửa sổ ảnh, không có trọng số học. Tường nhẵn không có vân nên NCC vô nghĩa; dùng điều kiện tỉ số sáng thay đổi mượt.
+
+**Vì sao không bù được khung cửa mở?** Đó là cảnh thật thay đổi (lộ ngoài trời, người bước vào) và pixel cháy sáng mất vân.
+
+**Vì sao cạnh cùng lúc gộp trước cạnh nối tiếp?** ([17](17_ngoai_tuyen.md), QĐ-47) Hai camera cùng thấy một người cùng lúc là bằng chứng mạnh hơn "rời rồi hiện lại". Gộp cạnh yếu trước sinh nhóm 19–26 tracklet lẫn người.
+
+**Bố trí camera có phải đáp án không?** Không: chỉ khai camera nào chung khung (người dùng xác nhận), không nói ai là ai. Không học máy: Kruskal, union-find, khoảng cách trên sàn.
+
+**Vì sao bỏ cam_c MEVA?** (QĐ-48) Người chỉ cao 20–30 px, không kiểm bằng mắt được và không chung khung với cam_a, cam_b.

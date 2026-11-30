@@ -1,6 +1,6 @@
 # 03. Ghép cặp bằng Hungarian
 
-> Code: `src/common/assignment.py`. Ảnh minh họa: `python -m tools.explain_assignment`.
+> Code: `src/chung/ghep_cap.py`. Ảnh minh họa: `python -m tools.minh_hoa_ghep_cap`.
 > Gặp từ khó thì tra [tu_dien_thuat_ngu.md](tu_dien_thuat_ngu.md).
 
 ## Bài toán
@@ -30,7 +30,7 @@ Ghép tham lam là cặp nào tốt nhất thì ghép trước. Ví dụ bảng 
 - **Tham lam:** lấy (track 0, box 0) = 1 trước, nên track 1 buộc phải lấy box 1 = 100. Tổng 101.
 - **Hungarian:** lấy (track 0, box 1) + (track 1, box 0) = 4. Tốt hơn hẳn.
 
-Ví dụ này có trong `tests/test_assignment.py`.
+Ví dụ này có trong `tests/test_ghep_cap.py`.
 
 ## Hai chỗ dễ sai khi dùng hàm của SciPy (XLA 2.9)
 
@@ -52,7 +52,7 @@ Ví dụ này có trong `tests/test_assignment.py`.
 
 ## Ảnh minh họa
 
-`python -m tools.explain_assignment` sinh ảnh trong `outputs/explain/ghep_cap/` từ video thật có đáp án (mặc định EPFL phòng thí nghiệm, camera 0, frame 1250; box dự đoán lấy từ đáp án 25 frame trước):
+`python -m tools.minh_hoa_ghep_cap` sinh ảnh trong `outputs/explain/ghep_cap/` từ video thật có đáp án (mặc định EPFL phòng thí nghiệm, camera 0, frame 1250; box dự đoán lấy từ đáp án 25 frame trước):
 - **Bên trái:** box dự đoán (nét đứt), box phát hiện (nét liền), và đường xanh nối các cặp được ghép.
 - **Bên phải:** bảng IoU. Ô viền đỏ là cặp được chọn, ô "cấm" là cặp có IoU dưới ngưỡng.
 
