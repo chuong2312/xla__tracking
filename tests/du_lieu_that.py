@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 import yaml
 
-from src.common.utils import camera_video
+from src.chung.video import camera_video
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8"))

@@ -8,13 +8,13 @@ import cv2
 import numpy as np
 
 from du_lieu_that import BLACK_WHITE_800, BROWN_800, BROWN_805, CONFIG, ROOT, read_frame
-from src.common.kalman import ConstantVelocityKalman
-from src.common.utils import camera_video
-from src.pipeline import process_camera
-from src.tracking.recovery import colors_of, make_template, recovery_cost
-from src.tracking.track import Track
-
-ACTIVE = ("confirmed", "merged", "static")
+from src.chung.loc_kalman import ConstantVelocityKalman
+from src.chung.trang_thai import ACTIVE_STATES
+from src.chung.video import camera_video
+from src.he_thong.mot_camera import process_camera
+from src.bam_nguoi.khuon_mau import colors_of, make_template
+from src.bam_nguoi.phuc_hoi import recovery_cost
+from src.bam_nguoi.ho_so import Track
 
 
 def test_tracker_keeps_few_names_on_real_video(lab4p, tmp_path):
@@ -25,7 +25,7 @@ def test_tracker_keeps_few_names_on_real_video(lab4p, tmp_path):
     result = process_camera(camera_video(lab4p / "cam_a"), "cam_a", tmp_path, config, max_frames=1000)
     lengths = {}
     for row in result.rows:
-        if row[2] in ACTIVE:
+        if row[2] in ACTIVE_STATES:
             lengths[row[1]] = lengths.get(row[1], 0) + 1
     assert len(lengths) <= 12
     assert max(lengths.values()) >= 500
@@ -43,7 +43,7 @@ def test_recovery_refuses_detection_with_different_clothes(lab4p):
         center = (x + w / 2, y + h / 2)
         track = Track(1, ConstantVelocityKalman(*center, CONFIG["kalman"]), (float(w), float(h)), center)
         track.colors = colors_of(frame, BROWN_800, CONFIG["features"])
-        track.template = make_template(gray, BROWN_800)
+        track.template = make_template(gray, BROWN_800, CONFIG["people_tracker"]["template_size_px"])
         return track
 
     cfg = dict(CONFIG["people_tracker"], recover_min_color_similarity=0.6)
@@ -52,11 +52,14 @@ def test_recovery_refuses_detection_with_different_clothes(lab4p):
 
 
 def test_run_py_end_to_end_on_real_clip(lab4p, tmp_path):
-    """run.py chạy trọn hệ thống trên 300 frame đầu của cảnh hai camera. Cảnh chưa có đáp án nên
-    summary.json rỗng, nhưng vẫn ghi track và ID toàn cục."""
+    """chay.py chạy trọn hệ thống trên 300 frame đầu của cảnh hai camera, ở chế độ mặc định (system.mode = ca_hai).
+    Cảnh chưa có đáp án nên summary.json rỗng, nhưng vẫn ghi track và ID chung của cả hai chế độ."""
     out = tmp_path / "ket_qua"
-    subprocess.run([sys.executable, str(ROOT / "run.py"), "--scene", str(lab4p), "--out", str(out), "--max-frames", "300"],
+    subprocess.run([sys.executable, str(ROOT / "chay.py"), "--scene", str(lab4p), "--out", str(out), "--max-frames", "300"],
                    cwd=ROOT, check=True, capture_output=True)
     assert json.loads((out / "summary.json").read_text(encoding="utf-8")) == {}
-    for name in ("cam_a/tracks_linked.csv", "cam_b/tracks_linked.csv", "global_ids_ngoai_hinh.csv", "global_ids_ngoai_hinh_san.csv"):
+    names = ["cam_a/tracks_linked.csv", "cam_b/tracks_linked.csv", "danh_tinh.json", "thoi_gian.json"]
+    names += [f"{mode}/global_ids_{variant}.csv" for mode in ("truc_tuyen", "ngoai_tuyen")
+              for variant in ("ngoai_hinh", "ngoai_hinh_san")]
+    for name in names:
         assert (out / name).exists(), name

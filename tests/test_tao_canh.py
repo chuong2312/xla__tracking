@@ -2,7 +2,7 @@
 import pytest
 
 from du_lieu_that import LAB4P_VIDEOS
-from src.common.utils import camera_video
+from src.chung.video import camera_video
 from tools.tao_canh import place
 
 

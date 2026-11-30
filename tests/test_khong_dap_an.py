@@ -1,5 +1,5 @@
-"""Kiểm thử bài chấm không cần đáp án (src/evaluation/khong_dap_an.py, QĐ-34). Chỉ có con số (khung, frame)."""
-from src.evaluation.khong_dap_an import coverage, ghost_share, jumps
+"""Kiểm thử bài chấm không cần đáp án (src/cham_diem/khong_dap_an.py, QĐ-34). Chỉ có con số (khung, frame)."""
+from src.cham_diem.khong_dap_an import coverage, ghost_share, jumps
 
 
 def _track(frame, track_id, box, state="confirmed"):
